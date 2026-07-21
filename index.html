@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>London Series 01 | Wolf Labs</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Outfit:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBase: '#05050a', /* Midnight dark */
+                        neonRed: '#ff003c', /* Cyberpunk London Red */
+                        neonCyan: '#00f0ff', /* Accent */
+                        textLight: '#ffffff',
+                        textMuted: '#8b949e'
+                    },
+                    fontFamily: {
+                        heading: ['"Orbitron"', 'sans-serif'],
+                        body: ['"Outfit"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #05050a;
+            background-image: url('bg.png');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            font-family: 'Outfit', sans-serif;
+            color: #ffffff;
+            overflow: hidden;
+            user-select: none;
+            box-shadow: inset 0 0 0 2000px rgba(5, 5, 10, 0.85); /* Dark overlay */
+        }
+        
+        ::-webkit-scrollbar { display: none; }
+        * { scrollbar-width: none; -ms-overflow-style: none; }
+
+        .hud-bar { background: rgba(5, 5, 10, 0.8); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255, 0, 60, 0.3); }
+        .footer-bar { background: rgba(5, 5, 10, 0.8); backdrop-filter: blur(20px); border-top: 1px solid rgba(0, 240, 255, 0.2); }
+        
+        .slide-panel {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            transform: scale(0.95) translateY(20px);
+        }
+        
+        .slide-panel.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1) translateY(0);
+        }
+        
+        .slide-panel.prev {
+            transform: scale(1.05) translateY(-20px);
+        }
+
+        /* Buttons & Interactions */
+        .quiz-btn {
+            position: relative;
+            background: rgba(15, 15, 25, 0.6);
+            border: 1px solid rgba(255,0,60,0.3);
+            border-radius: 12px;
+            padding: 24px 32px;
+            font-size: 1.5rem;
+            font-family: 'Outfit', sans-serif;
+            color: #fff;
+            cursor: pointer;
+            overflow: hidden;
+            transition: all 0.3s;
+            text-align: left;
+        }
+
+        .quiz-btn:hover {
+            border-color: #ff003c;
+            box-shadow: 0 0 25px rgba(255,0,60,0.3);
+            transform: translateY(-3px);
+            background: rgba(255,0,60,0.1);
+        }
+
+        .quiz-btn.correct {
+            background: rgba(0,240,255,0.2);
+            border-color: #00f0ff;
+            box-shadow: 0 0 30px rgba(0,240,255,0.4);
+            animation: pulse-cyan 1s infinite;
+        }
+
+        .quiz-btn.wrong {
+            background: rgba(255,0,60,0.2);
+            border-color: #ff003c;
+            animation: shake 0.5s;
+        }
+
+        @keyframes pulse-cyan {
+            0% { box-shadow: 0 0 0 0 rgba(0,240,255,0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(0,240,255,0); }
+            100% { box-shadow: 0 0 0 0 rgba(0,240,255,0); }
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(255,0,60,0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(255,0,60,0); }
+            100% { box-shadow: 0 0 0 0 rgba(255,0,60,0); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+        }
+
+        /* Syntax Builder */
+        .drop-zone {
+            min-height: 80px;
+            border: 2px dashed rgba(255,0,60,0.5);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 20px;
+            background: rgba(5,5,10,0.5);
+            transition: all 0.3s;
+        }
+        .drop-zone.success {
+            border-color: #00f0ff;
+            border-style: solid;
+            background: rgba(0,240,255,0.1);
+            box-shadow: 0 0 30px rgba(0,240,255,0.3);
+        }
+        .word-chip {
+            background: rgba(15,15,25,0.9);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.5rem;
+            transition: all 0.2s;
+        }
+        .word-chip:hover {
+            border-color: #ff003c;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255,0,60,0.2);
+        }
+
+        /* Match-up */
+        .match-container { display: flex; justify-content: center; gap: 60px; }
+        .match-col { display: flex; flex-direction: column; gap: 20px; }
+        .drag-item, .drop-target {
+            padding: 20px 40px;
+            border-radius: 12px;
+            font-size: 1.5rem;
+            text-align: center;
+            min-width: 250px;
+        }
+        .drag-item {
+            background: rgba(255,0,60,0.1);
+            border: 1px solid #ff003c;
+            cursor: grab;
+        }
+        .drop-target {
+            background: rgba(5,5,10,0.8);
+            border: 2px dashed rgba(255,255,255,0.3);
+            transition: all 0.3s;
+        }
+        .drop-target.filled {
+            border: 1px solid #00f0ff;
+            background: rgba(0,240,255,0.1);
+        }
+
+        /* Bug Hunt */
+        .bug-word {
+            display: inline-block;
+            margin: 0 5px;
+            padding: 2px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .bug-word:hover { border-color: rgba(255,0,60,0.5); background: rgba(255,0,60,0.1); }
+        .bug-word.caught { color: #00f0ff; font-weight: 700; text-shadow: 0 0 10px #00f0ff; }
+        .bug-word.miss { color: #ff003c; animation: shake 0.5s; }
+
+        /* Whiteboard */
+        #whiteboard-panel {
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 100;
+        }
+        #whiteboard-panel.open { transform: translateX(0); }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- Whiteboard Panel -->
+    <div id="whiteboard-panel" class="fixed top-0 right-0 w-[450px] h-screen bg-darkBase/95 border-l border-neonRed/30 shadow-[-20px_0_50px_rgba(0,0,0,0.8)] flex flex-col backdrop-blur-3xl">
+        <div class="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
+            <h3 class="text-neonCyan font-heading tracking-widest uppercase"><i class="fa-solid fa-pen-nib mr-2"></i> Teacher's Toolset</h3>
+            <button onclick="toggleWhiteboard()" class="text-gray-400 hover:text-white transition"><i class="fa-solid fa-xmark text-2xl"></i></button>
+        </div>
+        <div class="p-6 flex-1 flex flex-col gap-6">
+            <div class="flex-1 flex flex-col">
+                <p class="text-xs text-textMuted uppercase tracking-widest mb-2">Live Notes</p>
+                <textarea class="w-full flex-1 bg-black/50 border border-white/10 rounded-xl p-4 text-white font-body focus:outline-none focus:border-neonCyan resize-none" placeholder="Type vocabulary or corrections here..."></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD Bar -->
+    <header class="hud-bar h-16 flex items-center justify-between px-8 relative z-50">
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-location-dot text-neonRed animate-pulse"></i>
+                <span class="font-heading font-bold text-lg tracking-widest text-white">LONDON<span class="text-neonRed font-light">SERIES</span></span>
+            </div>
+            <div class="h-6 w-px bg-white/20"></div>
+            <span class="font-body text-textMuted tracking-wider text-sm">EP.01 / THE CHALLENGE</span>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="bg-neonRed/10 border border-neonRed/30 px-4 py-1 rounded-full flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-neonRed animate-ping"></div>
+                <span class="font-heading text-xs text-neonRed tracking-widest">A1 LIVE</span>
+            </div>
+            <button onclick="toggleWhiteboard()" class="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/10 transition text-gray-300 hover:text-neonCyan group relative">
+                <i class="fa-solid fa-pen"></i>
+                <span class="absolute -bottom-8 bg-black border border-white/10 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap">Teacher Toolset</span>
+            </button>
+            <button onclick="toggleFullScreen()" class="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/10 transition text-gray-300">
+                <i class="fa-solid fa-expand"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 relative overflow-hidden" id="slide-container">
+        <!-- Slides injected via JS -->
+    </main>
+
+    <!-- Footer Bar -->
+    <footer class="footer-bar h-20 flex items-center justify-between px-8 relative z-50">
+        <button onclick="prevSlide()" class="hover:text-neonCyan transition font-heading tracking-widest text-sm flex items-center gap-2 text-textMuted px-4 py-2">
+            <i class="fa-solid fa-chevron-left"></i> SYSTEM_PREV
+        </button>
+        <div class="flex items-center gap-3">
+            <div class="w-64 h-1 bg-white/10 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-neonRed to-neonCyan transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <span id="slide-counter" class="font-heading text-xs text-textMuted w-12 text-right">01/25</span>
+        </div>
+        <button onclick="nextSlide()" class="bg-white/5 hover:bg-white/10 border border-white/10 hover:border-neonCyan transition font-heading tracking-widest text-sm flex items-center gap-2 text-white px-6 py-2 rounded-full shadow-[0_0_15px_rgba(0,240,255,0.1)]">
+            SYSTEM_NEXT <i class="fa-solid fa-chevron-right"></i>
+        </button>
+    </footer>
+
+    <script>
+        // --- COMPONENTS ---
+        const C_TeacherGuide = () => `<div class="text-center max-w-4xl mx-auto"><div class="inline-block border border-neonRed/50 text-neonRed px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonRed/10 animate-pulse"><i class="fa-solid fa-lock mr-2"></i>TEACHER GUIDE</div><h2 class="text-6xl font-heading text-textLight mb-10 drop-shadow-[0_0_15px_rgba(255,0,60,0.5)]">Mission Briefing</h2><div class="bg-black/40 backdrop-blur-md p-12 rounded-2xl border border-white/10 text-left space-y-6 shadow-inner"><p class="font-body font-light text-3xl"><i class="fa-solid fa-map-location-dot text-neonCyan mr-5"></i> <span class="text-textLight font-medium">Target:</span> Introductions & Travel</p><p class="font-body font-light text-3xl"><i class="fa-solid fa-money-bill text-neonCyan mr-5"></i> <span class="text-textLight font-medium">Grammar:</span> Verb To Be (Age, Origin) + Numbers 10-100</p><hr class="my-8 border-white/10"><p class="font-body font-light text-textMuted italic text-center text-2xl">London to Edinburgh BBC Challenge. High engagement required.</p></div></div>`;
+        
+        const C_Title = () => `<div class="text-center py-20 px-10 relative flex flex-col items-center justify-center h-full w-full"><div class="absolute inset-0 bg-gradient-to-b from-neonRed/5 via-neonRed/10 to-transparent blur-[100px] pointer-events-none rounded-full transform scale-150"></div><div class="flex items-center gap-3 mb-12 relative z-10"><i class="fa-solid fa-square-full text-[8px] text-neonRed shadow-[0_0_10px_rgba(255,0,60,0.8)]"></i><p class="font-heading text-neonRed tracking-[0.5em] uppercase text-sm font-black opacity-90 drop-shadow-[0_0_10px_rgba(255,0,60,0.5)]">WOLF LABS</p><i class="fa-solid fa-square-full text-[8px] text-neonRed shadow-[0_0_10px_rgba(255,0,60,0.8)]"></i></div><div class="relative w-40 h-40 mx-auto mb-10 z-10 flex items-center justify-center"><div class="absolute inset-0 border border-dashed border-neonRed/30 rounded-full animate-[spin_15s_linear_infinite]"></div><div class="absolute inset-4 border border-neonRed/20 rounded-full shadow-[0_0_50px_rgba(255,0,60,0.2)]"></div><i class="fa-brands fa-d-and-d text-7xl text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.8)]"></i></div><h1 class="relative z-10 text-[80px] md:text-[110px] font-heading text-transparent bg-clip-text bg-gradient-to-r from-white via-gray-200 to-gray-500 mb-2 uppercase tracking-[0.1em] drop-shadow-2xl leading-none filter drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)]" style="text-shadow: 0 10px 40px rgba(0,0,0,0.5);">LONDON</h1><h1 class="relative z-10 text-[60px] md:text-[80px] font-heading text-transparent bg-clip-text bg-gradient-to-r from-neonRed to-neonCyan mb-10 uppercase tracking-[0.2em] drop-shadow-2xl leading-none filter drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)]">CHALLENGE</h1><div class="w-24 h-1 bg-gradient-to-r from-transparent via-neonRed to-transparent mb-8"></div><p class="relative z-10 text-2xl font-body font-light text-gray-300 max-w-3xl mx-auto leading-relaxed tracking-widest uppercase opacity-80">A Premium Masterclass • Level A1</p></div>`;
+        
+        const C_VibeCheck = (starter="") => `<div class="text-center py-10 w-full max-w-5xl mx-auto"><div class="inline-block border border-neonCyan/50 text-neonCyan px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonCyan/10 shadow-[0_0_20px_rgba(0,240,255,0.2)]"><i class="fa-solid fa-fire mr-2"></i> Vibe Check</div><h2 class="text-5xl font-heading text-textLight mb-16 leading-snug drop-shadow-[0_0_15px_rgba(255,255,255,0.3)]">How do you prefer to travel?</h2><div class="flex gap-8 justify-center flex-wrap"><button class="quiz-btn w-64 flex flex-col items-center gap-6 text-center backdrop-blur-md hover:-translate-y-2 hover:translate-x-0" onclick="checkAnswer(this, true)"><i class="fa-solid fa-train-subway text-[60px] text-neonRed drop-shadow-[0_0_15px_rgba(255,0,60,0.6)]"></i><span class="font-heading font-medium tracking-wide uppercase text-lg">By Train</span></button><button class="quiz-btn w-64 flex flex-col items-center gap-6 text-center backdrop-blur-md hover:-translate-y-2 hover:translate-x-0" onclick="checkAnswer(this, true)"><i class="fa-solid fa-car text-[60px] text-neonRed drop-shadow-[0_0_15px_rgba(255,0,60,0.6)]"></i><span class="font-heading font-medium tracking-wide uppercase text-lg">By Car</span></button><button class="quiz-btn w-64 flex flex-col items-center gap-6 text-center backdrop-blur-md hover:-translate-y-2 hover:translate-x-0" onclick="checkAnswer(this, true)"><i class="fa-solid fa-bus text-[60px] text-neonRed drop-shadow-[0_0_15px_rgba(255,0,60,0.6)]"></i><span class="font-heading font-medium tracking-wide uppercase text-lg">By Bus</span></button></div>${starter ? `<div class="mt-16 bg-darkBase/80 border-l-4 border-neonRed p-6 text-left inline-block rounded-r-2xl shadow-[0_10px_30px_rgba(0,0,0,0.5)] border-y border-r border-white/5"><p class="text-neonRed font-heading text-xs uppercase tracking-[0.2em] mb-2"><i class="fa-solid fa-microphone mr-2"></i>Speaking Starter</p><p class="text-white font-body text-2xl">"${starter}"</p></div>` : ''}</div>`;
+        
+        const C_NumberReactor = (title, pairs) => {
+            let html = `<div class="text-center w-full max-w-5xl mx-auto"><div class="inline-block border border-neonRed/50 text-neonRed px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonRed/10"><i class="fa-solid fa-bolt mr-2"></i> Number Reactor</div><h2 class="text-5xl font-heading text-textLight mb-6 leading-snug">${title}</h2><p class="text-2xl font-body font-light text-textMuted mb-12">Connect the number to the word.</p><div class="flex gap-16 justify-center w-full max-w-4xl mx-auto"><div class="flex flex-col gap-4 w-1/2">`;
+            
+            // Numbers Column
+            pairs.forEach((p, i) => {
+                html += `<button class="bg-black/60 border border-white/20 text-white px-8 py-4 rounded-xl font-heading text-3xl hover:border-neonCyan transition text-left relative overflow-hidden group" id="num_${i}" onclick="selectNode('num_${i}', 'num')"><span class="relative z-10">${p.num}</span><div class="absolute inset-0 bg-neonCyan/20 translate-x-[-100%] group-hover:translate-x-0 transition-transform"></div></button>`;
+            });
+            html += `</div><div class="flex flex-col gap-4 w-1/2">`;
+            
+            // Shuffled Words Column
+            let shuffled = [...pairs].sort(() => Math.random() - 0.5);
+            shuffled.forEach((p, i) => {
+                html += `<button class="bg-black/60 border border-white/20 text-white px-8 py-4 rounded-xl font-heading text-3xl hover:border-neonRed transition text-right relative overflow-hidden group" id="word_${i}" data-match="${p.num}" onclick="selectNode('word_${i}', 'word')"><span class="relative z-10">${p.word}</span><div class="absolute inset-0 bg-neonRed/20 translate-x-[100%] group-hover:translate-x-0 transition-transform"></div></button>`;
+            });
+            
+            html += `</div></div></div>`;
+            return html;
+        };
+
+        const C_Vocab = (title, icon, rules, starterTitle, starterPhrase) => `<div class="text-center max-w-5xl mx-auto py-10"><div class="inline-block border border-neonCyan/50 text-neonCyan px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonCyan/10"><i class="fa-solid ${icon} mr-2"></i> ${title}</div><div class="bg-black/60 backdrop-blur-md p-12 rounded-3xl border border-white/10 text-left shadow-inner mb-12">${rules.map(r => `<p class="text-4xl font-body text-white mb-8 border-l-4 border-neonCyan pl-6 leading-tight">${r}</p>`).join('')}</div><div class="bg-white/5 p-8 rounded-2xl border border-neonRed/30 text-left"><h3 class="text-neonRed font-heading tracking-widest uppercase mb-4"><i class="fa-solid fa-microphone mr-2"></i> ${starterTitle}:</h3><p class="font-body text-3xl text-white">"${starterPhrase}"</p></div></div>`;
+        
+        const C_Video = (vid, start, end, title, question) => `<div class="text-center w-full max-w-6xl mx-auto"><h2 class="text-5xl font-heading text-neonRed mb-10 uppercase tracking-widest drop-shadow-[0_0_10px_rgba(255,0,60,0.5)]"><i class="fa-brands fa-youtube mr-4"></i> ${title}</h2><div class="p-2 rounded-2xl border border-neonRed/30 shadow-[0_0_40px_rgba(255,0,60,0.2)] mb-12 relative w-full pt-[56.25%] bg-black"><iframe class="absolute top-2 left-2 w-[calc(100%-16px)] h-[calc(100%-16px)] rounded-xl" src="https://www.youtube.com/embed/${vid}?start=${start}&end=${end}&rel=0" frameborder="0" allowfullscreen></iframe></div><p class="text-3xl font-body font-medium text-neonCyan border border-neonCyan/20 bg-neonCyan/10 py-6 px-12 rounded-2xl inline-block">${question}</p></div>`;
+        
+        const C_Options = (title, options, correctIdx, starter="") => `<div class="text-center w-full max-w-5xl mx-auto"><div class="inline-block border border-neonCyan/30 text-neonCyan px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonCyan/10"><i class="fa-solid fa-check-double mr-2"></i> Comprehension</div><h2 class="text-5xl font-heading text-textLight mb-16 leading-snug drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">${title}</h2><div class="flex flex-col gap-6">${options.map((opt, i) => `<button class="quiz-btn" onclick="checkAnswer(this, ${i === correctIdx})"><span class="relative z-10">${opt}</span></button>`).join('')}</div>${starter ? `<div class="mt-12 bg-black/80 border-l-4 border-neonRed p-6 text-left inline-block rounded-r-2xl shadow-[0_10px_30px_rgba(0,0,0,0.5)] border-y border-r border-white/5"><p class="text-neonRed font-heading text-xs uppercase tracking-[0.2em] mb-2"><i class="fa-solid fa-microphone mr-2"></i>Speaking Starter</p><p class="text-white font-body text-2xl">"${starter}"</p></div>` : ''}</div>`;
+        
+        const C_Syntax = (title, sentence, words) => `<div class="text-center w-full max-w-5xl mx-auto"><div class="inline-block border border-neonCyan/30 text-neonCyan px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonCyan/10"><i class="fa-solid fa-code mr-2"></i> Syntax Builder</div><h2 class="text-5xl font-heading text-textLight mb-16 leading-snug">${title}</h2><div class="drop-zone mb-10" id="dz_${Math.random()}" data-target="${sentence}"></div><div class="flex gap-4 justify-center flex-wrap">${words.map(w => `<button class="word-chip" onclick="moveSyntaxWord(this, this.parentElement.previousElementSibling.id)">${w}</button>`).join('')}</div></div>`;
+        
+        const C_MatchUp = (id, starter="") => `<div class="text-center w-full max-w-5xl mx-auto"><div class="inline-block border border-neonCyan/30 text-neonCyan px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonCyan/10"><i class="fa-solid fa-link mr-2"></i> Match-up</div><h2 class="text-5xl font-heading text-textLight mb-16 leading-snug">Drag the city to the correct person!</h2><div class="match-container"><div class="match-col"><div class="drag-item" draggable="true" ondragstart="drag(event)" id="drag1" data-match="Fran">Cambridge</div><div class="drag-item" draggable="true" ondragstart="drag(event)" id="drag2" data-match="Bob">York</div><div class="drag-item" draggable="true" ondragstart="drag(event)" id="drag3" data-match="Paula">Rochester</div></div><div class="match-col"><div class="drop-target" ondragover="allowDrop(event)" ondrop="drop(event, 'Fran')">Fran</div><div class="drop-target" ondragover="allowDrop(event)" ondrop="drop(event, 'Bob')">Bob</div><div class="drop-target" ondragover="allowDrop(event)" ondrop="drop(event, 'Paula')">Paula</div></div></div>${starter ? `<div class="mt-12 bg-black/80 border-l-4 border-neonRed p-6 text-left inline-block rounded-r-2xl shadow-[0_10px_30px_rgba(0,0,0,0.5)] border-y border-r border-white/5"><p class="text-neonRed font-heading text-xs uppercase tracking-[0.2em] mb-2"><i class="fa-solid fa-microphone mr-2"></i>Speaking Starter</p><p class="text-white font-body text-2xl">"${starter}"</p></div>` : ''}</div>`;
+        
+        const C_BugHunt = (title, words, correctIdx, starter="") => `<div class="text-center w-full max-w-5xl mx-auto"><div class="inline-block border border-neonRed/50 text-neonRed px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonRed/10"><i class="fa-solid fa-bug mr-2"></i> Bug Hunt</div><h2 class="text-5xl font-heading text-textLight mb-16 leading-snug">${title}</h2><div class="bg-black/60 border-2 border-white/10 p-16 rounded-3xl text-[50px] leading-relaxed backdrop-blur-md">${words.map((w, i) => `<span class="bug-word" onclick="catchBug(this, ${i === correctIdx})">${w}</span>`).join(' ')}</div>${starter ? `<div class="mt-12 bg-black/80 border-l-4 border-neonRed p-6 text-left inline-block rounded-r-2xl shadow-[0_10px_30px_rgba(0,0,0,0.5)] border-y border-r border-white/5"><p class="text-neonRed font-heading text-xs uppercase tracking-[0.2em] mb-2"><i class="fa-solid fa-microphone mr-2"></i>Speaking Starter</p><p class="text-white font-body text-2xl">"${starter}"</p></div>` : ''}</div>`;
+        
+        const C_SpeakingHub = (q, starters) => `<div class="text-center max-w-5xl mx-auto py-10"><div class="inline-block border border-neonCyan/50 text-neonCyan px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonCyan/10"><i class="fa-solid fa-microphone mr-2"></i> Speaking Hub</div><h2 class="text-5xl font-heading text-textLight mb-12 leading-snug drop-shadow-[0_0_10px_rgba(0,240,255,0.3)]">${q}</h2><div class="bg-black/60 backdrop-blur-md p-10 rounded-3xl border border-white/10 text-left shadow-[0_0_30px_rgba(0,0,0,0.8)]"><h3 class="text-neonRed font-heading tracking-widest uppercase mb-6"><i class="fa-solid fa-quote-left mr-2"></i> Try using:</h3><div class="space-y-4">${starters.map(s => `<p class="font-body text-4xl text-white">"${s}"</p>`).join('')}</div></div></div>`;
+
+        const C_Reader = () => `<div class="text-center w-full max-w-5xl mx-auto"><div class="inline-block border border-neonCyan/50 text-neonCyan px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonCyan/10"><i class="fa-solid fa-book-open mr-2"></i> Easy Reader</div><div class="bg-white text-black p-12 rounded-3xl text-left max-w-3xl mx-auto shadow-[0_0_50px_rgba(255,255,255,0.1)] relative overflow-hidden"><div class="absolute top-0 left-0 w-full h-4 bg-neonRed"></div><div class="flex items-center gap-4 mb-8 border-b pb-6"><div class="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center text-2xl text-gray-400"><i class="fa-solid fa-user"></i></div><div><p class="font-heading font-bold text-xl">BBC Challenge Blog</p><p class="text-gray-500 font-body">@bbclearning</p></div></div><h3 class="text-4xl font-heading font-bold mb-6 text-gray-800">The Rules</h3><p class="text-3xl font-body leading-relaxed text-gray-700 mb-6">Three people are in London.<br>They are Fran, Bob, and Paula.<br>They have 100 pounds.<br>They have 5 days.<br>They need to go to Edinburgh.</p><div class="flex gap-4 text-gray-400 text-lg"><i class="fa-regular fa-heart hover:text-red-500 cursor-pointer"></i><i class="fa-regular fa-comment"></i></div></div></div>`;
+        
+        const C_PhoneSim = () => `<div class="text-center w-full max-w-5xl mx-auto"><div class="inline-block border border-neonRed/50 text-neonRed px-6 py-2 rounded-full font-heading text-sm tracking-widest uppercase mb-10 bg-neonRed/10 animate-pulse"><i class="fa-solid fa-mobile-screen mr-2"></i> Chat Simulator</div><h2 class="text-5xl font-heading text-textLight mb-10">You are the 4th player.</h2><div class="w-[400px] h-[700px] bg-black border-[10px] border-gray-800 rounded-[50px] mx-auto relative overflow-hidden flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.8)]"><div class="bg-gray-900 text-white p-6 pt-10 text-center font-heading border-b border-gray-800 relative"><div class="absolute top-2 left-1/2 -translate-x-1/2 w-32 h-6 bg-black rounded-b-xl"></div><div class="w-12 h-12 bg-neonRed rounded-full mx-auto mb-2 flex items-center justify-center text-xl"><i class="fa-solid fa-tv"></i></div>BBC Producer</div><div class="flex-1 bg-gray-950 p-6 flex flex-col gap-6 overflow-y-auto" id="chat-messages"><div class="bg-gray-800 text-white p-4 rounded-2xl rounded-tl-sm self-start max-w-[80%] text-xl font-body">Hello! Are you ready for the challenge?</div></div><div class="bg-gray-900 p-4 border-t border-gray-800 flex gap-2 flex-wrap justify-center" id="chat-options"><button class="bg-neonRed text-white px-4 py-2 rounded-full font-body text-sm w-full hover:bg-red-600" onclick="sendChat(this, 1)">Hi, I am [Your Name]. I am from [Your City].</button></div></div></div>`;
+        
+        const C_Final = () => `<div class="text-center"><i class="fa-solid fa-trophy text-[100px] text-neonCyan mb-10 drop-shadow-[0_0_40px_rgba(0,240,255,0.8)] animate-bounce"></i><h1 class="text-7xl font-heading text-white mb-6 uppercase tracking-widest">Masterclass<br><span class="text-neonRed">Complete</span></h1><p class="text-3xl font-body font-light text-gray-400">You are ready for the London to Edinburgh Challenge!</p><button class="mt-12 bg-neonRed text-white font-heading px-12 py-4 rounded-full text-2xl tracking-widest hover:bg-white hover:text-black transition shadow-[0_0_30px_rgba(255,0,60,0.5)]">OPEN HOMEWORK</button></div>`;
+
+        const slides = [
+            /* 01 */ C_TeacherGuide(),
+            /* 02 */ C_Title(),
+            /* 03 */ C_VibeCheck("I prefer to travel by..."),
+            /* 04 */ C_NumberReactor("Reactor 1: Tens", [
+                {num: "10", word: "Ten"}, {num: "20", word: "Twenty"}, {num: "30", word: "Thirty"}, {num: "40", word: "Forty"}, {num: "50", word: "Fifty"}
+            ]),
+            /* 05 */ C_NumberReactor("Reactor 2: Big Tens", [
+                {num: "60", word: "Sixty"}, {num: "70", word: "Seventy"}, {num: "80", word: "Eighty"}, {num: "90", word: "Ninety"}, {num: "100", word: "One Hundred"}
+            ]),
+            /* 06 */ C_Vocab("Vocabulary (Introductions)", "fa-user", ["<span class='text-neonCyan font-bold'>I'm = I am</span>", "Say your name: I'm Fran.", "Say your age: I'm 25.", "Say your city: I'm from York."], "Teacher Tip", "I'm... and I'm from..."),
+            /* 07 */ C_Video("O43nLSRMqHU", 28, 38, "Video 1: Bob & Fran", "Listen: Where are they from?"),
+            /* 08 */ C_Options("Where is Fran from?", ["She is from York.", "She is from Cambridge.", "She is from London."], 1, "Fran is from..."),
+            /* 09 */ C_Options("How old is Bob?", ["He is 20.", "He is 25.", "He is 30."], 0, "Bob is..."),
+            /* 10 */ C_Video("O43nLSRMqHU", 38, 48, "Video 2: Nice to meet you", "Listen: How do they greet?"),
+            /* 11 */ C_Syntax("Build the greeting:", "Nice to meet you", ["meet", "you", "Nice", "to"]),
+            /* 12 */ C_BugHunt("Fix the greeting:", ["Nice", "to", "meeting", "you."], 2, "Nice to meet you."),
+            /* 13 */ C_Video("O43nLSRMqHU", 48, 62, "Video 3: Paula", "Listen: Where is Paula from?"),
+            /* 14 */ C_MatchUp('m1', "Fran is from..."),
+            /* 15 */ C_Syntax("Build the sentence:", "I am from Rochester", ["from", "I", "Rochester", "am"]),
+            /* 16 */ C_SpeakingHub("Introduce Yourself", ["Hi, I'm [Name].", "I'm [Age].", "I'm from [City].", "Nice to meet you."]),
+            /* 17 */ C_Video("O43nLSRMqHU", 89, 100, "Video 4: The Money", "Listen: How much money do they have?"),
+            /* 18 */ C_Options("How much money do they have?", ["Fifty pounds.", "Eighty pounds.", "One hundred pounds."], 2, "They have..."),
+            /* 19 */ C_Video("O43nLSRMqHU", 237, 246, "Video 5: The Challenge Rules", "Listen: How many days?"),
+            /* 20 */ C_BugHunt("Fix the spelling mistake:", ["They", "have", "fivety", "pounds."], 2, "They have fifty pounds."),
+            /* 21 */ C_Options("How many days do they have?", ["Three days.", "Five days.", "Ten days."], 1, "They have..."),
+            /* 22 */ C_SpeakingHub("Recap the Rules", ["They are in London.", "They have 100 pounds.", "They have 5 days.", "They need to go to Edinburgh."]),
+            /* 23 */ C_Reader(),
+            /* 24 */ C_PhoneSim(),
+            /* 25 */ C_Final()
+        ];
+
+        let currentSlide = 0;
+        const container = document.getElementById('slide-container');
+
+        function init() {
+            slides.forEach((html, i) => {
+                const div = document.createElement('div');
+                div.className = `slide-panel ${i === 0 ? 'active' : ''}`;
+                div.innerHTML = html;
+                div.id = `slide-${i}`;
+                container.appendChild(div);
+            });
+            updateHUD();
+        }
+
+        function nextSlide() {
+            if (currentSlide < slides.length - 1) {
+                document.getElementById(`slide-${currentSlide}`).classList.remove('active');
+                document.getElementById(`slide-${currentSlide}`).classList.add('prev');
+                currentSlide++;
+                document.getElementById(`slide-${currentSlide}`).classList.add('active');
+                updateHUD();
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlide > 0) {
+                document.getElementById(`slide-${currentSlide}`).classList.remove('active');
+                currentSlide--;
+                document.getElementById(`slide-${currentSlide}`).classList.remove('prev');
+                document.getElementById(`slide-${currentSlide}`).classList.add('active');
+                updateHUD();
+            }
+        }
+
+        function updateHUD() {
+            const percent = ((currentSlide + 1) / slides.length) * 100;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+            document.getElementById('slide-counter').innerText = `${String(currentSlide + 1).padStart(2, '0')}/${slides.length}`;
+        }
+
+        // Logic: Quiz
+        function checkAnswer(btn, isCorrect) {
+            if (btn.parentElement.classList.contains('answered')) return;
+            btn.parentElement.classList.add('answered');
+            if (isCorrect) {
+                btn.classList.add('correct');
+                playBeep(800);
+            } else {
+                btn.classList.add('wrong');
+                playBeep(300);
+                setTimeout(() => {
+                    Array.from(btn.parentElement.children).forEach(b => {
+                        if (b.getAttribute('onclick').includes('true')) b.classList.add('correct');
+                    });
+                }, 1000);
+            }
+        }
+
+        // Logic: Syntax Builder
+        function moveSyntaxWord(btn, dzId) {
+            const dz = document.getElementById(dzId);
+            if (btn.parentElement === dz) {
+                dz.nextElementSibling.appendChild(btn);
+            } else {
+                dz.appendChild(btn);
+            }
+            checkSyntax(dz);
+        }
+
+        function checkSyntax(dz) {
+            const current = Array.from(dz.children).map(c => c.innerText).join(' ');
+            if (current === dz.dataset.target) {
+                dz.classList.add('success');
+                playBeep(800);
+                setTimeout(() => playBeep(1200), 200);
+            } else {
+                dz.classList.remove('success');
+            }
+        }
+
+        // Logic: Match-up
+        function allowDrop(ev) { ev.preventDefault(); }
+        function drag(ev) { ev.dataTransfer.setData("text", ev.target.id); }
+        function drop(ev, targetMatch) {
+            ev.preventDefault();
+            var data = ev.dataTransfer.getData("text");
+            var draggedEl = document.getElementById(data);
+            if (draggedEl.dataset.match === targetMatch && ev.target.classList.contains('drop-target')) {
+                ev.target.innerHTML = '';
+                ev.target.appendChild(draggedEl);
+                draggedEl.draggable = false;
+                draggedEl.style.border = 'none';
+                ev.target.classList.add('filled');
+                playBeep(1000);
+            } else {
+                playBeep(300);
+                ev.target.classList.add('bg-neonRed/20');
+                setTimeout(() => ev.target.classList.remove('bg-neonRed/20'), 500);
+            }
+        }
+
+        // Logic: Bug Hunt
+        function catchBug(el, isCorrect) {
+            if (isCorrect) {
+                el.classList.add('caught');
+                playBeep(800);
+            } else {
+                el.classList.add('miss');
+                playBeep(300);
+            }
+        }
+
+        // Logic: Reactor
+        let selectedNode = null;
+        let selectedType = null;
+        function selectNode(id, type) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('opacity-50')) return; // already matched
+
+            if (selectedNode) {
+                if (selectedType === type) {
+                    // swap selection
+                    document.getElementById(selectedNode).classList.remove('border-white', 'scale-105');
+                    el.classList.add('border-white', 'scale-105');
+                    selectedNode = id;
+                } else {
+                    // try match
+                    const prevEl = document.getElementById(selectedNode);
+                    const wordEl = type === 'word' ? el : prevEl;
+                    const numEl = type === 'num' ? el : prevEl;
+                    
+                    if (wordEl.dataset.match === numEl.innerText) {
+                        // Match!
+                        wordEl.classList.replace('bg-black/60', 'bg-neonCyan/20');
+                        wordEl.classList.add('border-neonCyan', 'opacity-50');
+                        numEl.classList.replace('bg-black/60', 'bg-neonCyan/20');
+                        numEl.classList.add('border-neonCyan', 'opacity-50');
+                        playBeep(1000);
+                    } else {
+                        // Fail
+                        wordEl.classList.add('border-neonRed');
+                        numEl.classList.add('border-neonRed');
+                        playBeep(300);
+                        setTimeout(() => {
+                            wordEl.classList.remove('border-neonRed');
+                            numEl.classList.remove('border-neonRed');
+                        }, 500);
+                    }
+                    prevEl.classList.remove('border-white', 'scale-105');
+                    selectedNode = null;
+                    selectedType = null;
+                }
+            } else {
+                el.classList.add('border-white', 'scale-105');
+                selectedNode = id;
+                selectedType = type;
+            }
+        }
+
+        // Logic: Chat Sim
+        const chatSteps = [
+            { text: "Nice! Are you in London?", opts: ["Yes, I am in London.", "No, I am from London."] },
+            { text: "Great. You have 5 days to reach Edinburgh.", opts: ["I prefer to travel by train.", "I prefer to travel in train."] },
+            { text: "Excellent! The challenge starts now. Good luck!", opts: ["Let's go!"] }
+        ];
+        let chatStage = 0;
+
+        function sendChat(btn, isCorrect) {
+            const text = btn.innerText;
+            const msgs = document.getElementById('chat-messages');
+            
+            // Add user msg
+            msgs.innerHTML += `<div class="bg-neonRed text-white p-4 rounded-2xl rounded-tr-sm self-end max-w-[80%] text-xl font-body">${text}</div>`;
+            document.getElementById('chat-options').innerHTML = '';
+            
+            setTimeout(() => {
+                if (chatStage < chatSteps.length) {
+                    msgs.innerHTML += `<div class="bg-gray-800 text-white p-4 rounded-2xl rounded-tl-sm self-start max-w-[80%] text-xl font-body">${chatSteps[chatStage].text}</div>`;
+                    
+                    let opts = '';
+                    chatSteps[chatStage].opts.forEach(o => {
+                        opts += `<button class="bg-neonRed text-white px-4 py-2 rounded-full font-body text-sm w-full hover:bg-red-600" onclick="sendChat(this)">${o}</button>`;
+                    });
+                    document.getElementById('chat-options').innerHTML = opts;
+                    chatStage++;
+                } else {
+                    msgs.innerHTML += `<div class="bg-green-600 text-white p-4 rounded-2xl self-center uppercase tracking-widest text-sm font-heading mt-4 animate-pulse">CHALLENGE ACCEPTED</div>`;
+                }
+                msgs.scrollTop = msgs.scrollHeight;
+            }, 1000);
+        }
+
+        // Audio Feedback
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playBeep(freq) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function toggleWhiteboard() {
+            document.getElementById('whiteboard-panel').classList.toggle('open');
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Run
+        window.onload = init;
+    </script>
+</body>
+</html>
